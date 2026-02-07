@@ -1,0 +1,48 @@
+[project]
+name = "camera-to-3d"
+version = "0.1.0"
+description = "Generate 3D meshes from camera images using TripoSR"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "fastapi>=0.109.0",
+    "uvicorn[standard]>=0.27.0",
+    "python-multipart>=0.0.6",
+    "omegaconf>=2.3.0",
+    "Pillow>=10.1.0",
+    "einops>=0.7.0",
+    "transformers>=4.35.0",
+    "trimesh>=4.0.5",
+    "huggingface-hub",
+    "imageio[ffmpeg]",
+    "rembg",
+    "onnxruntime",
+    "pymatting>=1.1.12",
+    "numba>=0.59",
+    "llvmlite>=0.42",
+    "PyMCubes",
+    "torch",
+]
+
+[tool.uv.sources]
+# Override torch source per platform/GPU — uncomment the one you need:
+# CUDA 12.1:
+# torch = { index = "pytorch-cu121" }
+# CUDA 11.8:
+# torch = { index = "pytorch-cu118" }
+# CPU only:
+# torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cu121"
+url = "https://download.pytorch.org/whl/cu121"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu118"
+url = "https://download.pytorch.org/whl/cu118"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
