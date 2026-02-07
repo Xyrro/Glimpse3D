@@ -1,6 +1,6 @@
 /**
  * Three.js 3D mesh viewer with OrbitControls.
- * Loads GLB meshes from ArrayBuffers and auto-centers/scales them.
+ * Loads GLB meshes with PBR textures from SPAR3D.
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -31,7 +31,7 @@ export class MeshViewer {
         this.camera = new THREE.PerspectiveCamera(50, aspect, 0.01, 100);
         this.camera.position.set(0, 1.2, 2.5);
 
-        // Renderer
+        // Renderer — PBR-ready with tone mapping for textured meshes
         this.renderer = new THREE.WebGLRenderer({
             antialias: true,
             alpha: false,
@@ -42,7 +42,8 @@ export class MeshViewer {
         );
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-        this.renderer.toneMapping = THREE.NoToneMapping;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.2;
         this.container.appendChild(this.renderer.domElement);
 
         // OrbitControls
@@ -56,20 +57,20 @@ export class MeshViewer {
         this.controls.minDistance = 0.5;
         this.controls.maxDistance = 10;
 
-        // Lighting — bright and even for vertex-colored meshes
-        const ambientLight = new THREE.AmbientLight(0xffffff, 1.5);
+        // Lighting for PBR materials
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
         this.scene.add(ambientLight);
 
-        const keyLight = new THREE.DirectionalLight(0xffffff, 1.0);
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
         keyLight.position.set(5, 10, 7);
         this.scene.add(keyLight);
 
-        const fillLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        const fillLight = new THREE.DirectionalLight(0xffffff, 0.6);
         fillLight.position.set(-5, 5, -5);
         this.scene.add(fillLight);
 
-        const bottomLight = new THREE.DirectionalLight(0xffffff, 0.4);
-        bottomLight.position.set(0, -5, 5);
+        const bottomLight = new THREE.DirectionalLight(0xffffff, 0.3);
+        bottomLight.position.set(0, -3, 5);
         this.scene.add(bottomLight);
 
         // Grid
@@ -96,33 +97,27 @@ export class MeshViewer {
                                 const materials = Array.isArray(child.material)
                                     ? child.material
                                     : [child.material];
-                                materials.forEach((m) => m.dispose());
+                                materials.forEach((m) => {
+                                    if (m.map) m.map.dispose();
+                                    if (m.normalMap) m.normalMap.dispose();
+                                    if (m.roughnessMap) m.roughnessMap.dispose();
+                                    if (m.metalnessMap) m.metalnessMap.dispose();
+                                    m.dispose();
+                                });
                             }
                         });
                     }
 
                     const model = gltf.scene;
 
-                    // TripoSR outputs Z-up — rotate to Y-up for WebGL
-                    model.rotation.x = -Math.PI / 2;
-
-                    // Enable vertex colors on all mesh materials
+                    // Ensure double-sided rendering
                     model.traverse((child) => {
-                        if (child.isMesh) {
-                            if (child.geometry.attributes.color) {
-                                child.material.vertexColors = true;
-                            }
-                            // Use unlit material to show true vertex colors
-                            const oldMat = child.material;
-                            child.material = new THREE.MeshBasicMaterial({
-                                vertexColors: true,
-                                side: THREE.DoubleSide,
-                            });
-                            oldMat.dispose();
+                        if (child.isMesh && child.material) {
+                            child.material.side = THREE.DoubleSide;
                         }
                     });
 
-                    // Auto-center and auto-scale (after rotation)
+                    // Auto-center and auto-scale
                     model.updateMatrixWorld(true);
                     const box = new THREE.Box3().setFromObject(model);
                     const center = box.getCenter(new THREE.Vector3());
@@ -130,7 +125,6 @@ export class MeshViewer {
                     const maxDim = Math.max(size.x, size.y, size.z);
                     const scale = 1.5 / maxDim;
 
-                    // Wrap in a group so rotation + offset don't conflict
                     const group = new THREE.Group();
                     group.add(model);
                     model.position.sub(center);

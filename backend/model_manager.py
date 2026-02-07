@@ -1,4 +1,5 @@
 import logging
+import os
 
 import torch
 
@@ -6,12 +7,12 @@ logger = logging.getLogger(__name__)
 
 
 class ModelManager:
-    """Singleton that loads TripoSR and rembg models once at startup."""
+    """Singleton that loads SPAR3D and background remover at startup."""
 
     _instance = None
     _model = None
     _device = None
-    _rembg_session = None
+    _bg_remover = None
 
     @classmethod
     def get_instance(cls):
@@ -24,28 +25,29 @@ class ModelManager:
         if torch.cuda.is_available():
             self._device = "cuda:0"
         elif torch.backends.mps.is_available():
+            os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
             self._device = "mps"
         else:
             self._device = "cpu"
         logger.info(f"Using device: {self._device}")
 
-        # Load TripoSR model from HuggingFace Hub
-        from tsr.system import TSR
+        # Load SPAR3D model from HuggingFace Hub
+        from spar3d.system import SPAR3D
 
-        self._model = TSR.from_pretrained(
-            "stabilityai/TripoSR",
+        self._model = SPAR3D.from_pretrained(
+            "stabilityai/stable-point-aware-3d",
             config_name="config.yaml",
-            weight_name="model.ckpt",
+            weight_name="model.safetensors",
         )
-        self._model.renderer.set_chunk_size(8192)
+        self._model.eval()
         self._model.to(self._device)
-        logger.info("TripoSR model loaded")
+        logger.info("SPAR3D model loaded")
 
-        # Pre-initialize rembg session (loads U2Net model)
-        import rembg
+        # Initialize background remover (transparent-background / InSPyReNet)
+        from transparent_background import Remover
 
-        self._rembg_session = rembg.new_session()
-        logger.info("rembg session initialized")
+        self._bg_remover = Remover(device=self._device)
+        logger.info("Background remover initialized")
 
     @property
     def model(self):
@@ -56,5 +58,5 @@ class ModelManager:
         return self._device
 
     @property
-    def rembg_session(self):
-        return self._rembg_session
+    def bg_remover(self):
+        return self._bg_remover

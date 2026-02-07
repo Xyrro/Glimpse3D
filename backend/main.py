@@ -17,14 +17,14 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Load model on startup, release on shutdown."""
-    logger.info("Loading TripoSR model...")
+    logger.info("Loading SPAR3D model...")
     ModelManager.get_instance()
     logger.info("Model loaded and ready.")
     yield
     logger.info("Shutting down.")
 
 
-app = FastAPI(title="Camera-to-Mesh API", lifespan=lifespan)
+app = FastAPI(title="Glimpse3D API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -37,11 +37,11 @@ app.add_middleware(
 @app.post("/api/generate-mesh")
 async def generate_mesh_endpoint(
     image: UploadFile = File(...),
-    resolution: int = 256,
+    resolution: int = 512,
 ):
-    """Accept a camera image, return a GLB mesh."""
-    if resolution not in (128, 256, 512):
-        raise HTTPException(400, "Resolution must be 128, 256, or 512")
+    """Accept a camera image, return a GLB mesh with PBR textures."""
+    if resolution not in (256, 512, 1024):
+        raise HTTPException(400, "Resolution must be 256, 512, or 1024")
 
     image_bytes = await image.read()
     if len(image_bytes) == 0:
@@ -49,7 +49,7 @@ async def generate_mesh_endpoint(
 
     try:
         start = time.time()
-        glb_bytes = image_to_mesh(image_bytes, mc_resolution=resolution)
+        glb_bytes = image_to_mesh(image_bytes, texture_resolution=resolution)
         elapsed = time.time() - start
         logger.info(f"Mesh generated in {elapsed:.2f}s")
 

@@ -7,7 +7,7 @@ export class ApiClient {
         this.abortController = null;
     }
 
-    async generateMesh(imageBlob, resolution = 256) {
+    async generateMesh(imageBlob, resolution = 512) {
         // Cancel any in-flight request
         if (this.abortController) {
             this.abortController.abort();
